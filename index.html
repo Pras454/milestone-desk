@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MilestoneDesk — on-chain freelance milestone payment verdicts on GenLayer</title>
+<meta name="description" content="MilestoneDesk records an agreed on-chain verdict for freelance milestone payment disputes. GenLayer validators read the milestone terms and delivery report under consensus: release_full, release_partial, withhold, or inconclusive.">
+<style>
+:root{--bg:#0b0e14;--card:#141a24;--line:#26303f;--text:#e8edf4;--muted:#9fb0c3;--accent:#5cc8ff;--good:#3ddc97;--bad:#ff6b6b;--warn:#ffd166}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+header{padding:2.2rem 1.2rem 1rem;max-width:960px;margin:auto}
+h1{margin:0 0 .4rem;font-size:2rem}.sub{color:var(--muted);max-width:44rem}
+main{max-width:960px;margin:auto;padding:0 1.2rem 3rem;display:grid;gap:1.2rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.2rem}
+h2{margin:.1rem 0 .8rem;font-size:1.15rem}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem}
+.step{border:1px solid var(--line);border-radius:10px;padding:.8rem}.step b{color:var(--accent)}
+label{display:block;margin:.7rem 0 .25rem;color:var(--muted);font-size:.9rem}
+input,select,textarea{width:100%;padding:.6rem;border-radius:8px;border:1px solid var(--line);background:#0e131c;color:var(--text)}
+button{background:var(--accent);color:#04141f;border:0;border-radius:8px;padding:.65rem 1rem;font-weight:600;cursor:pointer;margin:.6rem .4rem 0 0}
+button.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+pre{background:#0e131c;border:1px solid var(--line);border-radius:8px;padding:.8rem;overflow:auto;font-size:.82rem;white-space:pre-wrap;word-break:break-word}
+a{color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;padding:.5rem;border-bottom:1px solid var(--line);vertical-align:top}
+.pill{display:inline-block;padding:.1rem .55rem;border-radius:999px;border:1px solid var(--line);font-size:.8rem}
+.release_full,.release_partial{color:var(--good)}.withhold{color:var(--bad)}.inconclusive{color:var(--warn)}
+.muted{color:var(--muted);font-size:.9rem}code{word-break:break-all}
+</style>
+</head>
+<body>
+<header>
+<h1>MilestoneDesk</h1>
+<p class="sub">One agreed, auditable verdict for a freelance milestone payment dispute — before escrowed money moves. GenLayer validators fetch the public milestone terms (statement of work) and the delivery report, judge them with an LLM under consensus, and record <b>release_full</b>, <b>release_partial</b>, <b>withhold</b>, or an honest <b>inconclusive</b> on-chain.</p>
+<p class="muted">Network: GenLayer Studionet (chain 61999) · Contract: <code id="contract">loading…</code><br>
+<a id="explorer" href="#" target="_blank" rel="noopener">View contract on GenLayer Explorer</a> ·
+<a id="studio" href="#" target="_blank" rel="noopener">Open contract in GenLayer Studio</a></p>
+</header>
+<main>
+<section class="card">
+<h2>How a dispute works</h2>
+<div class="steps">
+<div class="step"><b>1. Open</b><br>Register the project, a public https milestone-terms page (deliverables, acceptance criteria, deadline, payment rules), and the dispute type.</div>
+<div class="step"><b>2. Evidence</b><br>Attach one public https delivery report (what was handed over, and when).</div>
+<div class="step"><b>3. Resolve</b><br>Validators read both pages and agree on one verdict under consensus.</div>
+<div class="step"><b>4. Settle</b><br>Client or marketplace releases, partially releases, or withholds the milestone payment — citing the on-chain verdict.</div>
+</div>
+<p class="muted">Lifecycle: open → evidence_added → resolved | cancelled. A dispute resolves at most once; only its creator can cancel it. Small pages or JSON documents that state the terms and delivery up front work best.</p>
+</section>
+
+<section class="card">
+<h2>Live disputes on-chain</h2>
+<p class="muted" id="live-status">Reading Studionet…</p>
+<div style="overflow:auto"><table>
+<thead><tr><th>#</th><th>Project</th><th>Type</th><th>Status</th><th>Verdict</th></tr></thead>
+<tbody id="disputes"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+</table></div>
+<button class="ghost" id="refresh">Refresh from chain</button>
+</section>
+
+<section class="card">
+<h2>Prepare a new dispute</h2>
+<p class="muted">Fill this in to generate (a) a delivery-report evidence JSON you can host on any public https page, and (b) the exact <code>create_dispute</code> arguments to submit in GenLayer Studio. MilestoneDesk never asks for keys or funds.</p>
+<label>Project label</label>
+<input id="f-project" value="KopiKu online store milestone 2" maxlength="120">
+<label>Milestone terms URL (public https)</label>
+<input id="f-terms" value="https://pras454.github.io/milestone-desk/evidence/milestone-terms.json">
+<label>Dispute type</label>
+<select id="f-type">
+<option value="work_delivered" selected>work_delivered — freelancer delivered in full</option>
+<option value="partial_delivery">partial_delivery — only part delivered</option>
+<option value="late_delivery">late_delivery — delivered after the deadline</option>
+<option value="quality">quality — acceptance criteria not met</option>
+<option value="no_delivery">no_delivery — nothing usable delivered</option>
+</select>
+<label>Delivered on</label>
+<input id="f-delivered" type="date" value="2026-12-08">
+<label>Delivery report (what was handed over, stated plainly)</label>
+<textarea id="f-report" rows="3">Landing page and checkout live on staging; test card payment completed; confirmation email received by the test buyer. All acceptance criteria verified before the deadline.</textarea>
+<button id="gen">Generate dispute package</button>
+<button class="ghost" id="download" disabled>Download delivery JSON</button>
+<pre id="out" aria-live="polite">Your dispute package will appear here.</pre>
+</section>
+
+<section class="card">
+<h2>For freelancers, clients &amp; marketplaces</h2>
+<p class="muted">Publish the milestone terms as a small public page or JSON (deliverables, acceptance criteria, deadline, full/partial/withhold payment rules). When payment is disputed, publish the delivery report the same way, open the dispute, attach the report, and resolve. The verdict, terms URL, and evidence URL stay on-chain, so the freelancer, the client, and any marketplace agent all cite the same record. When the pages do not document the deliverables, deadline, or delivery clearly, the honest verdict is <b>inconclusive</b> — by design, not a failure.</p>
+<p class="muted">AI assistance was used to build this app and its contract. Studionet is a test network; verdicts here are a shared record, not a court decision.</p>
+</section>
+</main>
+<script type="module">
+const CONTRACT = "0xC59df3c5A6551DdC4f4283f6C8cdE8034DE73Ce6";
+document.getElementById("contract").textContent = CONTRACT;
+document.getElementById("explorer").href = "https://explorer-studio.genlayer.com/address/" + CONTRACT;
+document.getElementById("studio").href = "https://studio.genlayer.com/?import-contract=" + CONTRACT;
+
+async function loadDisputes() {
+  const status = document.getElementById("live-status");
+  const tbody = document.getElementById("disputes");
+  try {
+    const { createClient } = await import("https://esm.sh/genlayer-js@2.2.0");
+    const { studionet } = await import("https://esm.sh/genlayer-js@2.2.0/chains");
+    const client = createClient({ chain: studionet });
+    const total = Number(await client.readContract({ address: CONTRACT, functionName: "total_disputes", args: [] }));
+    status.textContent = total + " dispute(s) recorded on Studionet, read live just now.";
+    tbody.innerHTML = "";
+    for (let i = 0; i < total; i++) {
+      const c = await client.readContract({ address: CONTRACT, functionName: "get_dispute", args: [i] });
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + i + "</td><td></td><td>" + c.dispute_type + "</td><td>" + c.status +
+        '</td><td><span class="pill ' + (c.verdict || "") + '">' + (c.verdict || "—") + "</span></td>";
+      tr.children[1].textContent = c.project;
+      tbody.appendChild(tr);
+    }
+    if (!total) tbody.innerHTML = '<tr><td colspan="5" class="muted">No disputes yet.</td></tr>';
+  } catch (e) {
+    status.textContent = "Live read unavailable right now (" + String(e && e.message || e).slice(0, 120) + "). Verified test disputes are listed in the README; try Refresh.";
+    tbody.innerHTML = '<tr><td colspan="5" class="muted">Could not read the chain from this browser.</td></tr>';
+  }
+}
+document.getElementById("refresh").addEventListener("click", loadDisputes);
+loadDisputes();
+
+let deliveryJson = "";
+document.getElementById("gen").addEventListener("click", () => {
+  const project = document.getElementById("f-project").value.trim();
+  const terms = document.getElementById("f-terms").value.trim();
+  const type = document.getElementById("f-type").value;
+  const delivered = document.getElementById("f-delivered").value;
+  const report = document.getElementById("f-report").value.trim();
+  const delivery = {
+    document: "milestone delivery report",
+    project, delivered_on: delivered,
+    report_date: new Date().toISOString().slice(0, 10),
+    delivered: report
+  };
+  deliveryJson = JSON.stringify(delivery, null, 2);
+  document.getElementById("download").disabled = false;
+  document.getElementById("out").textContent =
+    "1) Host this delivery-report JSON on a public https page:\n" + deliveryJson +
+    "\n\n2) In GenLayer Studio (contract link at the top), call:\n" +
+    'create_dispute("' + project + '", "' + terms + '", "' + type + '")' +
+    "\n\n3) Then call add_evidence(dispute_id, \"<your hosted delivery URL>\")" +
+    "\n4) Then call resolve_dispute(dispute_id) and read the verdict with get_dispute(dispute_id).";
+});
+document.getElementById("download").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([deliveryJson], { type: "application/json" }));
+  a.download = "delivery-report.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+</script>
+</body>
+</html>
