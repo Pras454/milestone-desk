@@ -1,0 +1,1 @@
+{"author":"","dependencies":{"genlayer-js":"^2.2.0"},"description":"MilestoneDesk: web app for on-chain freelance milestone payment verdicts on GenLayer Studionet","keywords":[],"license":"ISC","main":"index.js","name":"milestone-desk","scripts":{"deploy":"node deploy.mjs","test":"node test.mjs"},"version":"1.0.0"}
